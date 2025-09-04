@@ -182,31 +182,20 @@ class LinkController extends AbstractController
     }
 
     /**
-     * Afficher un lien par ID OU rediriger par slug
-     * GET /api/links/{id} OU GET /{slug}
+     * Afficher un lien par ID
+     * GET /api/links/{id}
      */
-    #[Route('/{identifier}', name: 'link_show_or_redirect', methods: ['GET'], priority: -1)]
-    public function showOrRedirect(Request $request, LinkRepository $linkRepository, string $identifier): Response
+    #[Route('/api/links/{identifier}', name: 'api_links_show', methods: ['GET'], priority: -1)]
+    public function show(Request $request, LinkRepository $linkRepository, string $identifier): Response
     {
         $isNumeric = is_numeric($identifier);
         
         // Rechercher le lien
-        if ($isNumeric) {
-            // C'est un ID numérique -> Affichage JSON
-            $link = $linkRepository->findOneBy(['id' => (int) $identifier]);
-            $isRedirect = false;
-        } else {
-            // C'est un slug -> Redirection
-            $link = $linkRepository->findOneBy(['slug' => $identifier]);
-            $isRedirect = true;
-        }
+        $link = $linkRepository->findOneBy(['id' => (int) $identifier]);
+    
 
         // Lien introuvable
         if (!$link) {
-            if ($isRedirect) {
-                // Pour un slug introuvable, retourner une 404 HTML
-                throw $this->createNotFoundException("Lien raccourci '$identifier' introuvable");
-            } else {
                 // Pour un ID introuvable, retourner une erreur JSON
                 $errorResponse = new ErrorResponse(
                     "Lien avec l'ID $identifier introuvable",
@@ -215,21 +204,6 @@ class LinkController extends AbstractController
                 );
                 $json = $this->serializer->serialize($errorResponse, 'json');
                 return new JsonResponse($json, Response::HTTP_NOT_FOUND, [], true);
-            }
-        }
-
-        // Lien trouvé
-        if ($isRedirect) {
-            // Incrémenter le compteur de clics
-            $link->incrementClickCount();
-            $this->entityManager->flush();
-
-            // Redirection 301 vers l'URL originale
-            return new Response(
-                '',
-                Response::HTTP_MOVED_PERMANENTLY,
-                ['Location' => $link->getUrl()]
-            );
         } else {
             // Retourner les informations du lien en JSON
             $shortUrl = $request->getSchemeAndHttpHost() . '/' . $link->getSlug();
@@ -248,6 +222,33 @@ class LinkController extends AbstractController
             $json = $this->serializer->serialize($response, 'json');
             return new JsonResponse($json, Response::HTTP_OK, [], true);
         }
+    }
+
+    /**
+     * Ouvrir le lien raccourci (redirection)
+     *  GET /{slug}
+     */
+    #[Route('/{identifier}', name: 'api_links_redirect', methods: ['GET'], priority: -1)]
+    public function linkRedirect(Request $request, LinkRepository $linkRepository, string $identifier): Response
+    {
+        $link = $linkRepository->findOneBy(['slug' => $identifier]);
+
+        // Lien introuvable
+        if (!$link) {
+            // Pour un slug introuvable, retourner une 404 HTML
+            throw $this->createNotFoundException("Lien raccourci '$identifier' introuvable");
+        }
+
+        // Incrémenter le compteur de clics
+        $link->incrementClickCount();
+        $this->entityManager->flush();
+
+        // Redirection 301 vers l'URL originale
+        return new Response(
+            '',
+            Response::HTTP_MOVED_PERMANENTLY,
+            ['Location' => $link->getUrl()]
+        );
     }
 
     /**
