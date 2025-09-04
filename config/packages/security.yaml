@@ -10,6 +10,14 @@ security:
                 class: App\Entity\User
                 property: email
     firewalls:
+        # Firewall spécifique pour le refresh token
+        refresh:
+            pattern: ^/api/token/refresh
+            stateless: true
+            refresh_jwt:
+                check_path: /api/token/refresh
+            provider: app_user_provider
+
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
@@ -44,6 +52,8 @@ security:
     access_control:
         # Login ouvert
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        # Refresh ouvert
+        - { path: ^/api/token/refresh, roles: PUBLIC_ACCESS }
         # Lecture libre pour GET
         - { path: ^/api, roles: PUBLIC_ACCESS, methods: [GET] }
         # Écriture pour utilisateurs connectés
